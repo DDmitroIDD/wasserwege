@@ -1,9 +1,25 @@
 # wasserwege
 Kayak routes app for Hamburg canals - MVP (map, launch points, OSM)
 
+## Migrations
+
+SQL migrations for storage policies, RPC functions, and RLS policies live in `migrations/`:
+- `001-storage-policy.sql` — private `point-photos` bucket and `photo_path` column
+- `002-storage-auth-insert.sql` — allow `authenticated` uploads to `point-photos`
+- `003-approve-rpc.sql` — atomic & idempotent `approve_point(UUID)` RPC
+- `004-rls-policies.sql` — full idempotent RLS & Storage policies matching `scripts/rls-expected.md`
+
+### How to apply
+> **Warning:** If the project already contains data, take a backup in Supabase Dashboard (Database -> Backups) before running migrations.
+
+- **Manually via Dashboard:** open Supabase Dashboard -> SQL Editor -> New query, paste the migration file content, and run it.
+- **Via Supabase CLI:** if linked to a local Supabase CLI project, copy or symlink the files into `supabase/migrations/` and run `supabase db push`.
+
+After applying RLS changes, always run the audit blocks below.
+
 ## RLS Audit
 
-App authorization relies entirely on Supabase RLS policies, which are NOT stored in this repo.
+App authorization relies on Supabase RLS policies (tracked in `migrations/004-rls-policies.sql`).
 Check them manually after every change in the Dashboard.
 
 ### How to run
