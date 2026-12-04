@@ -151,15 +151,6 @@ export function isAddModeActive() {
   return addModeActive;
 }
 
-// Export functions no longer needed (no localStorage points), kept for API compatibility.
-export function exportUserPointsAsJson() {
-  return JSON.stringify({ points: [] }, null, 2);
-}
-
-export function clearUserPoints() {
-  // no-op: user points now go through moderation, not localStorage
-}
-
 // Load approved user-submitted points from Supabase access_points table.
 async function loadApprovedUserPoints() {
   const supabase = getSupabaseClient();
