@@ -1,9 +1,10 @@
 // Access points module: loads and renders official launch/exit points.
-// User-submitted points go to Supabase for moderator approval.
+// User-submitted points go through the `submit-point` Supabase Edge Function
+// (Turnstile captcha + IP rate limit) for moderator approval.
 // Approved user points are stored in access_points table and shown on the map too.
 // Photos live in the PRIVATE point-photos bucket; only the object path (photo_path) is stored in the DB.
-// The admin panel reads photos via short-lived signed URLs (anon can only INSERT into the bucket).
-// Модуль точек доступа: загружает официальные точки и одобренные пользовательские, заявки идут в Supabase.
+// The admin panel reads photos via short-lived signed URLs.
+// Модуль точек доступа: загружает официальные точки и одобренные пользовательские, заявки идут через Edge Function.
 
 import { t } from './i18n.js';
 import { getSupabaseClient } from './supabaseClient.js';
@@ -12,6 +13,7 @@ const POINT_COLOR = 'green';
 const MAX_NAME_LENGTH = 60;
 const MAX_PHOTO_SIZE = 3 * 1024 * 1024;
 const MAX_PHOTO_DIMENSION = 1600;
+const SUBMIT_ENDPOINT = 'https://illdwjdggnopizqoeaun.supabase.co/functions/v1/submit-point';
 const ALLOWED_PHOTO_TYPES = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -25,6 +27,8 @@ let approvedUserPoints = [];
 let map = null;
 let addModeActive = false;
 let pendingLatLng = null;
+let turnstileWidgetId = null;
+let turnstileToken = null;
 
 // Build colored circular marker icon.
 function createIcon(isUserPoint) {
@@ -76,6 +80,25 @@ function buildPopupContent(point, isUserPoint) {
   return container;
 }
 
+// Render or reset Cloudflare Turnstile widget inside the modal.
+function initTurnstileWidget() {
+  const container = document.getElementById('turnstile-container');
+  if (!container || !window.turnstile) return;
+  const sitekey = container.dataset.sitekey;
+  if (!sitekey || sitekey === 'YOUR_TURNSTILE_SITE_KEY') return;
+  turnstileToken = null;
+  if (turnstileWidgetId !== null) {
+    window.turnstile.reset(turnstileWidgetId);
+    return;
+  }
+  turnstileWidgetId = window.turnstile.render(container, {
+    sitekey,
+    callback: (token) => { turnstileToken = token; },
+    'expired-callback': () => { turnstileToken = null; },
+    'error-callback': () => { turnstileToken = null; },
+  });
+}
+
 // Handle map click when add mode is active.
 function handleMapClick(e) {
   if (!addModeActive) return;
@@ -92,14 +115,20 @@ function openAddPointModal(latlng) {
   nameInput.value = '';
   if (photoInput) photoInput.value = '';
   modal.hidden = false;
+  initTurnstileWidget();
 
   document.getElementById('add-point-save-btn').onclick = async () => {
     const name = nameInput.value.trim();
     if (!name) return;
+    if (!turnstileToken) {
+      window.alert('Пожалуйста, пройдите проверку капчи перед отправкой.');
+      return;
+    }
     const photoFile = photoInput ? photoInput.files[0] : null;
+    const token = turnstileToken;
     modal.hidden = true;
     setAddMode(false);
-    await submitPointForModeration(name, latlng.lat, latlng.lng, photoFile);
+    await submitPointForModeration(name, latlng.lat, latlng.lng, photoFile, token);
   };
 
   document.getElementById('add-point-cancel-btn').onclick = () => {
@@ -129,21 +158,24 @@ async function reencodePhoto(file) {
   }
 }
 
-// Submit a new point to Supabase submitted_points table.
-// Optionally validates, re-encodes, and uploads a photo to the private point-photos bucket,
-// storing only its UUID object path (photo_path).
-async function submitPointForModeration(name, lat, lng, photoFile) {
+// Submit a new point via the `submit-point` Supabase Edge Function
+// (verifies Turnstile captcha, enforces IP rate limit, uploads photo, inserts pending point).
+async function submitPointForModeration(name, lat, lng, photoFile, captchaToken) {
   if (!name || name.length > MAX_NAME_LENGTH) {
     window.alert(t('submitError'));
     return;
   }
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    window.alert(t('submitError'));
+  if (!captchaToken) {
+    window.alert('Пожалуйста, пройдите проверку капчи перед отправкой.');
     return;
   }
   try {
-    let photoPath = null;
+    const formData = new FormData();
+    formData.append('name', name);
+    formData.append('lat', String(lat));
+    formData.append('lng', String(lng));
+    formData.append('captchaToken', captchaToken);
+
     if (photoFile) {
       const ext = ALLOWED_PHOTO_TYPES[photoFile.type];
       if (!ext) {
@@ -162,26 +194,24 @@ async function submitPointForModeration(name, lat, lng, photoFile) {
         window.alert(t('fileProcessingError'));
         return;
       }
-      const fileName = `${crypto.randomUUID()}.${ext}`;
-      const { error: uploadError } = await supabase.storage
-        .from('point-photos')
-        .upload(fileName, processedBlob, { upsert: false, contentType: photoFile.type });
-      if (uploadError) {
-        console.error('Photo upload error:', uploadError);
-        window.alert(t('submitError'));
-        return;
-      }
-      photoPath = fileName;
+      formData.append('photo', processedBlob, `photo.${ext}`);
     }
-    const { error: insertError } = await supabase
-      .from('submitted_points')
-      .insert([{ name, lat, lng, photo_path: photoPath, status: 'pending' }]);
-    if (insertError) {
-      console.error('Insert error:', insertError);
+
+    const res = await fetch(SUBMIT_ENDPOINT, {
+      method: 'POST',
+      body: formData,
+    });
+    if (res.status === 429) {
+      window.alert('Превышен лимит: не более 3 заявок за 24 часа.');
+      return;
+    }
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      console.error('submit-point failed:', res.status, errBody);
       window.alert(t('submitError'));
-    } else {
-      window.alert(t('submitted'));
+      return;
     }
+    window.alert(t('submitted'));
   } catch (err) {
     console.error('submitPointForModeration error:', err);
     window.alert(t('submitError'));
