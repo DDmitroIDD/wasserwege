@@ -118,9 +118,10 @@ async function submitPointForModeration(name, lat, lng, photoFile) {
         .upload(fileName, photoFile, { upsert: false });
       if (uploadError) {
         console.error('Photo upload error:', uploadError);
-      } else {
-        photoPath = fileName;
+        window.alert(t('submitError'));
+        return;
       }
+      photoPath = fileName;
     }
     const { error: insertError } = await supabase
       .from('submitted_points')
