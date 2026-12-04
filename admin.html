@@ -313,23 +313,16 @@ function renderCard(p, photoUrl) {
   return card;
 }
 
+// Approve atomically via approve_point RPC (updates submitted_points + inserts into access_points in one transaction).
+// Reject updates submitted_points directly. Errors are shown without automatic retry.
 async function moderate(id, status) {
-  const { data: pointData, error: fetchError } = await sb.from('submitted_points').select('*').eq('id', id).single();
-  if (fetchError) { alert('Ошибка: ' + fetchError.message); return; }
-
-  const { error } = await sb.from('submitted_points').update({ status }).eq('id', id);
-  if (error) { alert('Ошибка: ' + error.message); return; }
-
-  if (status === 'approved' && pointData) {
-    const { error: insertError } = await sb.from('access_points').insert([{
-      name: pointData.name,
-      lat: pointData.lat,
-      lng: pointData.lng,
-      photo_path: pointData.photo_path
-    }]);
-    if (insertError) { alert('Точка одобрена, но не добавлена на карту: ' + insertError.message); }
+  if (status === 'approved') {
+    const { error } = await sb.rpc('approve_point', { p_id: id });
+    if (error) { alert('Ошибка одобрения: ' + error.message); return; }
+  } else {
+    const { error } = await sb.from('submitted_points').update({ status }).eq('id', id);
+    if (error) { alert('Ошибка: ' + error.message); return; }
   }
-
   loadPoints();
 }
 
@@ -386,8 +379,7 @@ function renderUserPointCard(p, photoUrl) {
     mapLinkEl(p.lat, p.lng),
     el('div', { cls: 'card-actions' }, [
       el('button', { cls: 'btn-edit', text: 'Ред.', onclick: () => openEditModal(p.id, p.name, p.lat, p.lng) }),
-      el('button', { cls: 'btn-delete', text: 'Удал.', onclick: () => deleteAccessPoint(p.id) })
-    ])
+      el('button', { cls: 'btn-delete', text: 'Удал.', onclick: () => deleteAccessPoint(p.id) })\n    ])
   ]));
   return card;
 }
