@@ -379,7 +379,8 @@ function renderUserPointCard(p, photoUrl) {
     mapLinkEl(p.lat, p.lng),
     el('div', { cls: 'card-actions' }, [
       el('button', { cls: 'btn-edit', text: 'Ред.', onclick: () => openEditModal(p.id, p.name, p.lat, p.lng) }),
-      el('button', { cls: 'btn-delete', text: 'Удал.', onclick: () => deleteAccessPoint(p.id) })\n    ])
+      el('button', { cls: 'btn-delete', text: 'Удал.', onclick: () => deleteAccessPoint(p.id) })
+    ])
   ]));
   return card;
 }
