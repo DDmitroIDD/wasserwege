@@ -54,6 +54,9 @@ if (addPointBtn) {
 // При смене языка перезагружаем точки доступа, чтобы обновить их названия на новом языке
 // When the language changes, reload access points so their names update to the new language
 window.addEventListener('i18n:changed', () => {
+  if (addPointBtn && isAddModeActive()) {
+    addPointBtn.textContent = t('addPointActive');
+  }
   loadAccessPoints(map);
 });
 
