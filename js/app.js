@@ -5,7 +5,7 @@
 import { initMap } from './modules/map.js';
 import { initGeolocation } from './modules/geolocation.js';
 import { loadWaterways, setNonNavigableVisible } from './modules/waterways.js';
-import { loadAccessPoints, setAddMode, isAddModeActive, exportUserPointsAsJson, clearUserPoints } from './modules/accessPoints.js';
+import { loadAccessPoints, setAddMode, isAddModeActive } from './modules/accessPoints.js';
 import { initI18n, t } from './modules/i18n.js';
 
 // Создаём карту Leaflet в контейнере с id="map" / Create the Leaflet map inside the #map container
@@ -48,25 +48,6 @@ if (addPointBtn) {
   // Listen for mode-change event (e.g. if it was toggled off elsewhere)
   window.addEventListener('addmode:changed', (e) => {
     addPointBtn.textContent = e.detail.active ? t('addPointActive') : t('addPoint');
-  });
-}
-
-// Кнопка "экспортировать точки" — выводит все пользовательские точки в виде JSON через окно prompt
-// "Export points" button — shows all user-added points as JSON via a prompt dialog
-const exportBtn = document.getElementById('export-points-btn');
-if (exportBtn) {
-  exportBtn.addEventListener('click', () => {
-    const json = exportUserPointsAsJson();
-    window.prompt(t('exportPoints'), json);
-  });
-}
-
-// Кнопка "удалить мои точки" — очищает все пользовательские точки из localStorage и с карты
-// "Clear my points" button — removes all user-added points from localStorage and the map
-const clearBtn = document.getElementById('clear-points-btn');
-if (clearBtn) {
-  clearBtn.addEventListener('click', () => {
-    clearUserPoints();
   });
 }
 
