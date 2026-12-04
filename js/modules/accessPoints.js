@@ -9,6 +9,14 @@ import { t } from './i18n.js';
 import { getSupabaseClient } from './supabaseClient.js';
 
 const POINT_COLOR = 'green';
+const MAX_NAME_LENGTH = 60;
+const MAX_PHOTO_SIZE = 3 * 1024 * 1024;
+const MAX_PHOTO_DIMENSION = 1600;
+const ALLOWED_PHOTO_TYPES = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
 
 // Module-level state
 let pointsLayer = null;
@@ -100,9 +108,35 @@ function openAddPointModal(latlng) {
   };
 }
 
+// Re-encode an image via canvas (max 1600px, quality 0.8) to strip EXIF metadata and polyglots.
+async function reencodePhoto(file) {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, MAX_PHOTO_DIMENSION / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D context unavailable');
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, file.type, 0.8));
+    if (!blob) throw new Error('Failed to encode image');
+    return blob;
+  } finally {
+    bitmap.close();
+  }
+}
+
 // Submit a new point to Supabase submitted_points table.
-// Optionally uploads a photo to the private point-photos bucket and stores only its path (photo_path).
+// Optionally validates, re-encodes, and uploads a photo to the private point-photos bucket,
+// storing only its UUID object path (photo_path).
 async function submitPointForModeration(name, lat, lng, photoFile) {
+  if (!name || name.length > MAX_NAME_LENGTH) {
+    window.alert(t('submitError'));
+    return;
+  }
   const supabase = getSupabaseClient();
   if (!supabase) {
     window.alert(t('submitError'));
@@ -111,11 +145,27 @@ async function submitPointForModeration(name, lat, lng, photoFile) {
   try {
     let photoPath = null;
     if (photoFile) {
-      const ext = photoFile.name.split('.').pop();
-      const fileName = `${Date.now()}.${ext}`;
+      const ext = ALLOWED_PHOTO_TYPES[photoFile.type];
+      if (!ext) {
+        window.alert(t('fileWrongType'));
+        return;
+      }
+      if (photoFile.size > MAX_PHOTO_SIZE) {
+        window.alert(t('fileTooLarge'));
+        return;
+      }
+      let processedBlob;
+      try {
+        processedBlob = await reencodePhoto(photoFile);
+      } catch (imgErr) {
+        console.error('Photo processing error:', imgErr);
+        window.alert(t('fileProcessingError'));
+        return;
+      }
+      const fileName = `${crypto.randomUUID()}.${ext}`;
       const { error: uploadError } = await supabase.storage
         .from('point-photos')
-        .upload(fileName, photoFile, { upsert: false });
+        .upload(fileName, processedBlob, { upsert: false, contentType: photoFile.type });
       if (uploadError) {
         console.error('Photo upload error:', uploadError);
         window.alert(t('submitError'));
