@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Note: Clickjacking protection (X-Frame-Options / CSP frame-ancestors) is ignored in <meta> tags; this is a GitHub Pages limitation (custom HTTP response headers are not supported). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
 <title>Wasserwege Admin</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -154,7 +156,7 @@ button.submit-btn:hover{background:#1558b0}
 <img id="photo-modal-img" alt="фото">
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/dist/umd/supabase.min.js" integrity="sha384-fPWur1rx/DE6YtXP/x0MD6dd90RgnVsz5yX/DIg7CcVAnTBZsENWuIcpvVTM39ti" crossorigin="anonymous"></script>
 <script type="module">
 import { getSupabaseClient } from './js/modules/supabaseClient.js';
 
