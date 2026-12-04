@@ -31,7 +31,7 @@ button.submit-btn:hover{background:#1558b0}
 .card-body{padding:16px}
 .card-body strong{font-size:1rem}
 .card-meta{font-size:.82rem;color:#666;margin:6px 0}
-.card-photo{width:100%;max-height:220px;object-fit:cover;display:block}
+.card-photo{width:100%;max-height:220px;object-fit:cover;display:block;cursor:zoom-in}
 .card-actions{display:flex;gap:10px;margin-top:12px}
 .btn-approve{flex:1;padding:8px;background:#34a853;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:.95rem}
 .btn-approve:hover{background:#2d8f47}
@@ -72,6 +72,8 @@ button.submit-btn:hover{background:#1558b0}
 .modal-save{background:#1a73e8;color:#fff}
 .modal-cancel{background:#eee;color:#333}
 .route-coords-preview{font-size:.75rem;color:#666;margin-top:4px}
+#photo-modal{background:rgba(0,0,0,.85);cursor:zoom-out;padding:16px}
+#photo-modal-img{max-width:100%;max-height:90vh;object-fit:contain;border-radius:8px}
 </style>
 </head>
 <body>
@@ -162,6 +164,11 @@ button.submit-btn:hover{background:#1558b0}
 <button class="modal-save" onclick="saveRouteModal()">Сохранить</button>
 </div>
 </div>
+</div>
+
+<!-- Photo lightbox modal -->
+<div id="photo-modal" class="modal-overlay" hidden onclick="closePhotoModal()">
+<img id="photo-modal-img" alt="фото">
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -269,12 +276,27 @@ async function getPhotoUrl(path) {
 
 function photoEl(photoUrl) {
   if (!photoUrl) return null;
-  const img = el('img', { cls: 'card-photo' });
+  const img = el('img', { cls: 'card-photo', onclick: () => openPhotoModal(photoUrl) });
   img.alt = 'фото';
   img.addEventListener('error', () => { img.style.display = 'none'; });
   img.src = photoUrl;
   return img;
 }
+
+function openPhotoModal(url) {
+  const modal = document.getElementById('photo-modal');
+  document.getElementById('photo-modal-img').src = url;
+  modal.hidden = false;
+}
+
+function closePhotoModal() {
+  document.getElementById('photo-modal').hidden = true;
+  document.getElementById('photo-modal-img').removeAttribute('src');
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closePhotoModal();
+});
 
 function mapLinkEl(lat, lng, text) {
   const la = Number(lat), ln = Number(lng);
