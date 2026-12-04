@@ -35,6 +35,16 @@ and does full CRUD on `access_points` and `custom_waterways`. It never INSERTs o
 Also expected: RLS enabled on all three tables; no public table without RLS;
 no TRUNCATE / TRIGGER / REFERENCES privileges for anon and authenticated.
 
+## Storage (`point-photos`, private bucket)
+
+| Table | Role | Operation | Policy / Expected |
+|---|---|---|---|
+| storage.objects | anon | INSERT | ALLOW (`anon_upload_photos`, `bucket_id = 'point-photos'`) |
+| storage.objects | anon | SELECT / UPDATE / DELETE | DENY |
+| storage.objects | authenticated | SELECT | ALLOW (`point-photos auth select`, `bucket_id = 'point-photos'`, signed URLs in admin) |
+| storage.objects | authenticated | INSERT | ALLOW (`point-photos auth insert`, `bucket_id = 'point-photos'`, submission form when logged in) |
+| storage.objects | authenticated | UPDATE / DELETE | DENY |
+
 ## Known weakness of this model
 `authenticated` = ANY logged-in Supabase user, not only the moderator.
 If public sign-ups are enabled (Auth -> Sign In / Providers -> "Allow new users to sign up"),
